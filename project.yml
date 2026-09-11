@@ -1,0 +1,40 @@
+name: NowPlaying
+options:
+  bundleIdPrefix: com.paulsaerens
+  deploymentTarget:
+    macOS: "13.0"
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+targets:
+  NowPlaying:
+    type: application
+    platform: macOS
+    sources:
+      - path: NowPlaying
+        excludes:
+          - "Resources/Info.plist"
+          - "Resources/MediaRemoteAdapter.framework"
+      - path: NowPlaying/Resources/MediaRemoteAdapter.framework
+        type: folder
+        buildPhase: resources
+    info:
+      path: NowPlaying/Resources/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: "Now Playing"
+        NSHumanReadableCopyright: "Copyright © 2026 Paul Saerens"
+        LSApplicationCategoryType: "public.app-category.utilities"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.paulsaerens.nowplaying
+        PRODUCT_NAME: "Now Playing"
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO

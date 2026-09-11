@@ -1,0 +1,17 @@
+# Build output
+/build
+/dist
+DerivedData/
+
+# CMake build artifacts for the vendored MediaRemoteAdapter dependency
+vendor/mediaremote-adapter/build/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+
+# macOS
+.DS_Store
