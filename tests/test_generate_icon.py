@@ -29,9 +29,10 @@ def load_script():
 
 
 def setUpModule():
-    global generate_icon, master
+    global generate_icon, master, full_bleed_master
     generate_icon = load_script()
     master = generate_icon.render_master()
+    full_bleed_master = generate_icon.render_master(squircle_size=1024)
 
 
 class AssetCatalogTest(unittest.TestCase):
@@ -40,7 +41,7 @@ class AssetCatalogTest(unittest.TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory()
         cls.assets_dir = os.path.join(cls.temp_dir.name, "missing", "Assets.xcassets")
         cls.appiconset_dir = os.path.join(cls.assets_dir, "AppIcon.appiconset")
-        generate_icon.write_asset_catalog(master, cls.assets_dir)
+        generate_icon.write_asset_catalog(master, full_bleed_master, cls.assets_dir)
 
     @classmethod
     def tearDownClass(cls):
@@ -62,6 +63,16 @@ class AssetCatalogTest(unittest.TestCase):
                     self.assertEqual(icon.format, "PNG")
                     self.assertEqual(icon.mode, "RGBA")
                     self.assertEqual(icon.size, (pixel_size, pixel_size))
+
+    def test_only_the_16_px_icon_fills_its_canvas(self):
+        for filename, pixel_size in PIXEL_SIZE_BY_FILENAME.items():
+            with self.subTest(filename=filename):
+                with Image.open(os.path.join(self.appiconset_dir, filename)) as icon:
+                    top_edge_alpha = icon.getpixel((pixel_size // 2, 0))[3]
+                if pixel_size == 16:
+                    self.assertEqual(top_edge_alpha, 255)
+                else:
+                    self.assertLessEqual(top_edge_alpha, 2)
 
     def test_appiconset_holds_only_the_icons_and_their_contents_json(self):
         self.assertEqual(
@@ -92,7 +103,7 @@ class AssetCatalogTest(unittest.TestCase):
         self.assertEqual(self.read_json("Contents.json"), {"info": {"author": "xcode", "version": 1}})
 
     def test_writing_again_over_an_existing_catalog_succeeds(self):
-        generate_icon.write_asset_catalog(master, self.assets_dir)
+        generate_icon.write_asset_catalog(master, full_bleed_master, self.assets_dir)
         self.test_appiconset_holds_only_the_icons_and_their_contents_json()
 
 
@@ -171,8 +182,26 @@ class LookTest(unittest.TestCase):
                 head_edge = self.rightmost_white_design_x(y=y, left_of=between_note_and_bars)
                 self.assertLessEqual(head_edge - stem_edge, 0.5)
 
+    def test_full_bleed_master_is_navy_up_to_its_edges_with_rounded_corners(self):
+        last = full_bleed_master.width - 1
+        middle, near, far = last // 2, last // 20, last - last // 20
+        for edge_point in [(middle, 0), (middle, last), (0, middle), (last, middle), (middle, near), (far, middle)]:
+            with self.subTest(edge_point=edge_point):
+                self.assertEqual(full_bleed_master.getpixel(edge_point), self.NAVY)
+        for corner in [(0, 0), (last, 0), (0, last), (last, last)]:
+            with self.subTest(corner=corner):
+                self.assertEqual(full_bleed_master.getpixel(corner)[3], 0)
+
+    def test_full_bleed_master_keeps_the_glyph_centered_and_larger(self):
+        full_bleed_mask = full_bleed_master.convert("L").point(lambda luminance: 255 if luminance == 255 else 0)
+        left, top, right, bottom = full_bleed_mask.getbbox()
+        size = full_bleed_master.width
+        self.assertAlmostEqual((left + right) / 2, size / 2, delta=size * 0.03)
+        self.assertAlmostEqual((top + bottom) / 2, size / 2, delta=size * 0.03)
+        self.assertGreater(full_bleed_mask.histogram()[255], self.white_pixel_mask.histogram()[255])
+
     def test_glyph_is_still_visible_at_16_px(self):
-        smallest = master.resize((16, 16), Image.LANCZOS)
+        smallest = full_bleed_master.resize((16, 16), Image.LANCZOS)
         brightest_red = smallest.getchannel("R").getextrema()[1]
         self.assertGreater(brightest_red, 200)
 
