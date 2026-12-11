@@ -106,5 +106,44 @@ class PreviewTest(unittest.TestCase):
                 self.assertEqual(preview.size, (1024, 1024))
 
 
+class LookTest(unittest.TestCase):
+    NAVY = (11, 31, 58, 255)
+    WHITE = (255, 255, 255, 255)
+
+    def white_pixel_mask(self):
+        return master.convert("L").point(lambda luminance: 255 if luminance == 255 else 0)
+
+    def test_corners_are_transparent(self):
+        last = master.width - 1
+        for corner in [(0, 0), (last, 0), (0, last), (last, last)]:
+            with self.subTest(corner=corner):
+                self.assertEqual(master.getpixel(corner)[3], 0)
+
+    def test_background_is_navy_up_to_the_edges(self):
+        middle, near, far = master.width // 2, master.width // 20, master.width - master.width // 20
+        for edge_point in [(middle, near), (middle, far), (near, middle), (far, middle)]:
+            with self.subTest(edge_point=edge_point):
+                self.assertEqual(master.getpixel(edge_point), self.NAVY)
+
+    def test_glyph_is_white_centered_and_inside_the_safe_area(self):
+        left, top, right, bottom = self.white_pixel_mask().getbbox()
+        size = master.width
+        self.assertGreaterEqual(min(left, top), size * 0.15)
+        self.assertLessEqual(max(right, bottom), size * 0.85)
+        self.assertAlmostEqual((left + right) / 2, size / 2, delta=size * 0.03)
+        self.assertAlmostEqual((top + bottom) / 2, size / 2, delta=size * 0.03)
+
+    def test_glyph_covers_a_readable_share_of_the_icon(self):
+        white_pixel_count = self.white_pixel_mask().histogram()[255]
+        white_share = white_pixel_count / (master.width * master.height)
+        self.assertGreater(white_share, 0.06)
+        self.assertLess(white_share, 0.25)
+
+    def test_glyph_is_still_visible_at_16_px(self):
+        smallest = master.resize((16, 16), Image.LANCZOS)
+        brightest_red = max(pixel[0] for pixel in smallest.getdata())
+        self.assertGreater(brightest_red, 200)
+
+
 if __name__ == "__main__":
     unittest.main()
