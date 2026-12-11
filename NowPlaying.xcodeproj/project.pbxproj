@@ -11,6 +11,7 @@
 		1D9D96665531ED8930FC3BA6 /* NowPlayingStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC2503C447222976390776B8 /* NowPlayingStream.swift */; };
 		474403E88F8F1258F9240442 /* MediaRemoteAdapter.framework in Resources */ = {isa = PBXBuildFile; fileRef = 902B7E02F2A96BBDB7483CFE /* MediaRemoteAdapter.framework */; };
 		67B266DE5E19399BC86AB969 /* LICENSE-mediaremote-adapter.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E1C6F74E1AC4AC99CA4F6EE /* LICENSE-mediaremote-adapter.txt */; };
+		8462100391601D1C17C9C95E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BEE3E2889D5BE1F4DCB2C4EA /* Assets.xcassets */; };
 		8AC0DF97DA8BEE88CB09DB10 /* MarqueeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3140565ECA21D22A26720790 /* MarqueeView.swift */; };
 		938B3BDD2130B88D700A6264 /* mediaremote-adapter.pl in Resources */ = {isa = PBXBuildFile; fileRef = 74BEFCDE15CCF3E25B7BC106 /* mediaremote-adapter.pl */; };
 		D6C92C8ED995CBEA99E2AEFA /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06CEEFF2CD3E7436F45F60A3 /* AppDelegate.swift */; };
@@ -26,6 +27,7 @@
 		7E1C6F74E1AC4AC99CA4F6EE /* LICENSE-mediaremote-adapter.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LICENSE-mediaremote-adapter.txt"; sourceTree = "<group>"; };
 		902B7E02F2A96BBDB7483CFE /* MediaRemoteAdapter.framework */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MediaRemoteAdapter.framework; path = NowPlaying/Resources/MediaRemoteAdapter.framework; sourceTree = SOURCE_ROOT; };
 		B6F98B74656CEC6DA19C5606 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		BEE3E2889D5BE1F4DCB2C4EA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FC2503C447222976390776B8 /* NowPlayingStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingStream.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -87,6 +89,7 @@
 		E0E725E472237C00E0487717 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				BEE3E2889D5BE1F4DCB2C4EA /* Assets.xcassets */,
 				7E1C6F74E1AC4AC99CA4F6EE /* LICENSE-mediaremote-adapter.txt */,
 				74BEFCDE15CCF3E25B7BC106 /* mediaremote-adapter.pl */,
 			);
@@ -152,6 +155,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8462100391601D1C17C9C95E /* Assets.xcassets in Resources */,
 				67B266DE5E19399BC86AB969 /* LICENSE-mediaremote-adapter.txt in Resources */,
 				474403E88F8F1258F9240442 /* MediaRemoteAdapter.framework in Resources */,
 				938B3BDD2130B88D700A6264 /* mediaremote-adapter.pl in Resources */,
