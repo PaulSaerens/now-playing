@@ -112,6 +112,17 @@ class LookTest(unittest.TestCase):
     def white_pixel_mask(self):
         return master.convert("L").point(lambda luminance: 255 if luminance == 255 else 0)
 
+    def design_pixel(self, x, y):
+        pixels_per_design_unit = master.width / 1024
+        return master.getpixel((int(x * pixels_per_design_unit), int(y * pixels_per_design_unit)))
+
+    def test_glyph_casts_a_shadow_towards_the_bottom_right_only(self):
+        below_right_of_last_bar = self.design_pixel(835, 752)
+        above_tallest_bar = self.design_pixel(726, 348)
+        self.assertEqual(below_right_of_last_bar[3], 255)
+        self.assertLess(sum(below_right_of_last_bar[:3]), sum(self.NAVY[:3]))
+        self.assertEqual(above_tallest_bar, self.NAVY)
+
     def test_corners_are_transparent(self):
         last = master.width - 1
         for corner in [(0, 0), (last, 0), (0, last), (last, last)]:
