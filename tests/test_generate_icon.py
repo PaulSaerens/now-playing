@@ -108,46 +108,68 @@ class PreviewTest(unittest.TestCase):
 
 class LookTest(unittest.TestCase):
     NAVY = (11, 31, 58, 255)
+    SHAPE_INSET = 100
+    SHAPE_SIZE = 824
 
-    def white_pixel_mask(self):
-        return master.convert("L").point(lambda luminance: 255 if luminance == 255 else 0)
+    @classmethod
+    def setUpClass(cls):
+        cls.pixels_per_design_unit = master.width / 1024
+        cls.white_pixel_mask = master.convert("L").point(lambda luminance: 255 if luminance == 255 else 0)
 
     def design_pixel(self, x, y):
-        pixels_per_design_unit = master.width / 1024
-        return master.getpixel((int(x * pixels_per_design_unit), int(y * pixels_per_design_unit)))
+        return master.getpixel((int(x * self.pixels_per_design_unit), int(y * self.pixels_per_design_unit)))
+
+    def rightmost_white_design_x(self, y, left_of):
+        row_top = int(y * self.pixels_per_design_unit)
+        row = self.white_pixel_mask.crop((0, row_top, int(left_of * self.pixels_per_design_unit), row_top + 1))
+        return row.getbbox()[2] / self.pixels_per_design_unit
+
+    def test_navy_shape_is_inset_to_the_824_grid_with_a_transparent_margin(self):
+        near, far, middle = self.SHAPE_INSET, self.SHAPE_INSET + self.SHAPE_SIZE, 512
+        just_inside = [(middle, near + 12), (middle, far - 12), (near + 12, middle), (far - 12, middle)]
+        just_outside = [(middle, near - 12), (middle, far + 12), (near - 12, middle), (far + 12, middle)]
+        for point in just_inside:
+            with self.subTest(just_inside=point):
+                self.assertEqual(self.design_pixel(*point), self.NAVY)
+        for point in just_outside:
+            with self.subTest(just_outside=point):
+                self.assertEqual(self.design_pixel(*point)[3], 0)
+
+    def test_shape_corners_are_rounded(self):
+        near, far = self.SHAPE_INSET + 12, self.SHAPE_INSET + self.SHAPE_SIZE - 12
+        for corner in [(near, near), (far, near), (near, far), (far, far)]:
+            with self.subTest(corner=corner):
+                self.assertEqual(self.design_pixel(*corner)[3], 0)
+
+    def test_glyph_is_white_centered_and_inside_the_shape_safe_area(self):
+        left, top, right, bottom = (edge / self.pixels_per_design_unit for edge in self.white_pixel_mask.getbbox())
+        safe_margin = self.SHAPE_INSET + self.SHAPE_SIZE * 0.15
+        self.assertGreaterEqual(min(left, top), safe_margin)
+        self.assertLessEqual(max(right, bottom), 1024 - safe_margin)
+        self.assertAlmostEqual((left + right) / 2, 512, delta=self.SHAPE_SIZE * 0.03)
+        self.assertAlmostEqual((top + bottom) / 2, 512, delta=self.SHAPE_SIZE * 0.03)
+
+    def test_glyph_covers_a_readable_share_of_the_shape(self):
+        white_pixel_count = self.white_pixel_mask.histogram()[255]
+        shape_pixel_count = master.getchannel("A").histogram()[255]
+        white_share = white_pixel_count / shape_pixel_count
+        self.assertGreater(white_share, 0.06)
+        self.assertLess(white_share, 0.25)
 
     def test_glyph_casts_a_shadow_towards_the_bottom_right_only(self):
-        below_right_of_last_bar = self.design_pixel(835, 752)
-        above_tallest_bar = self.design_pixel(726, 348)
+        below_right_of_last_bar = self.design_pixel(772, 705)
+        above_tallest_bar = self.design_pixel(684, 380)
         self.assertEqual(below_right_of_last_bar[3], 255)
         self.assertLess(sum(below_right_of_last_bar[:3]), sum(self.NAVY[:3]))
         self.assertEqual(above_tallest_bar, self.NAVY)
 
-    def test_corners_are_transparent(self):
-        last = master.width - 1
-        for corner in [(0, 0), (last, 0), (0, last), (last, last)]:
-            with self.subTest(corner=corner):
-                self.assertEqual(master.getpixel(corner)[3], 0)
-
-    def test_background_is_navy_up_to_the_edges(self):
-        middle, near, far = master.width // 2, master.width // 20, master.width - master.width // 20
-        for edge_point in [(middle, near), (middle, far), (near, middle), (far, middle)]:
-            with self.subTest(edge_point=edge_point):
-                self.assertEqual(master.getpixel(edge_point), self.NAVY)
-
-    def test_glyph_is_white_centered_and_inside_the_safe_area(self):
-        left, top, right, bottom = self.white_pixel_mask().getbbox()
-        size = master.width
-        self.assertGreaterEqual(min(left, top), size * 0.15)
-        self.assertLessEqual(max(right, bottom), size * 0.85)
-        self.assertAlmostEqual((left + right) / 2, size / 2, delta=size * 0.03)
-        self.assertAlmostEqual((top + bottom) / 2, size / 2, delta=size * 0.03)
-
-    def test_glyph_covers_a_readable_share_of_the_icon(self):
-        white_pixel_count = self.white_pixel_mask().histogram()[255]
-        white_share = white_pixel_count / (master.width * master.height)
-        self.assertGreater(white_share, 0.06)
-        self.assertLess(white_share, 0.25)
+    def test_right_note_head_does_not_bulge_past_its_stem(self):
+        between_note_and_bars = 583
+        stem_edge = self.rightmost_white_design_x(y=454, left_of=between_note_and_bars)
+        for y in range(592, 606):
+            with self.subTest(y=y):
+                head_edge = self.rightmost_white_design_x(y=y, left_of=between_note_and_bars)
+                self.assertLessEqual(head_edge - stem_edge, 0.5)
 
     def test_glyph_is_still_visible_at_16_px(self):
         smallest = master.resize((16, 16), Image.LANCZOS)
