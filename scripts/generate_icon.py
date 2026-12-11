@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Generates the Now Playing app icon into the asset catalog, at every macOS
-AppIcon size, plus a preview in dist/. Run it after changing the design: the
-generated PNGs are committed. Needs Pillow >= 8.2."""
+AppIcon size, plus a preview in dist/. The navy shape follows Apple's macOS
+icon grid (824 px in a 1024 px canvas); the glyph is laid out on a 1024 grid
+over that shape. Run it after changing the design: the generated PNGs are
+committed. Needs Pillow >= 8.2."""
 
 import json
 import os
@@ -18,12 +20,14 @@ TRANSPARENT = (0, 0, 0, 0)
 
 DESIGN_SIZE = 1024
 MASTER_SIZE = 4096
+SQUIRCLE_SIZE = 824
 SQUIRCLE_RADIUS = 185
+GLYPH_GRID_SIZE = 1024
 
 NOTE_HEAD_CENTERS = [(279, 682), (499, 632)]
 NOTE_HEAD_RADII = (78, 56)
 NOTE_HEAD_TILT_DEGREES = 20
-STEM_LEFT_FROM_HEAD_CENTER, STEM_RIGHT_FROM_HEAD_CENTER = 40, 74
+STEM_LEFT_FROM_HEAD_CENTER, STEM_RIGHT_FROM_HEAD_CENTER = 42, 76
 STEM_FOOT_ABOVE_HEAD_CENTER = 12
 BEAM_TOP_ABOVE_HEAD_CENTER = 346
 BEAM_THICKNESS = 92
@@ -105,16 +109,21 @@ def drop_shadow(glyph, scale):
 
 
 def render_master():
-    scale = MASTER_SIZE / DESIGN_SIZE
+    pixels_per_design_unit = MASTER_SIZE // DESIGN_SIZE
+    squircle_size = SQUIRCLE_SIZE * pixels_per_design_unit
+    margin = (MASTER_SIZE - squircle_size) // 2
     master = Image.new("RGBA", (MASTER_SIZE, MASTER_SIZE), TRANSPARENT)
     ImageDraw.Draw(master).rounded_rectangle(
-        [0, 0, MASTER_SIZE - 1, MASTER_SIZE - 1], radius=SQUIRCLE_RADIUS * scale, fill=NAVY
+        [margin, margin, margin + squircle_size - 1, margin + squircle_size - 1],
+        radius=SQUIRCLE_RADIUS * pixels_per_design_unit,
+        fill=NAVY,
     )
-    glyph = Image.new("RGBA", master.size, TRANSPARENT)
-    draw_beamed_note(glyph, scale)
-    draw_equalizer_bars(glyph, scale)
-    master.alpha_composite(drop_shadow(glyph, scale))
-    master.alpha_composite(glyph)
+    glyph = Image.new("RGBA", (squircle_size, squircle_size), TRANSPARENT)
+    glyph_scale = squircle_size / GLYPH_GRID_SIZE
+    draw_beamed_note(glyph, glyph_scale)
+    draw_equalizer_bars(glyph, glyph_scale)
+    master.alpha_composite(drop_shadow(glyph, glyph_scale), (margin, margin))
+    master.alpha_composite(glyph, (margin, margin))
     return master
 
 
