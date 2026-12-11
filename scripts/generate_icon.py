@@ -6,18 +6,35 @@ generated PNGs are committed."""
 import json
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 REPO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ASSETS_DIR = os.path.join(REPO_DIR, "NowPlaying", "Resources", "Assets.xcassets")
 PREVIEW_PATH = os.path.join(REPO_DIR, "dist", "icon-preview.png")
 
 NAVY = (11, 31, 58, 255)
+WHITE = (255, 255, 255, 255)
 TRANSPARENT = (0, 0, 0, 0)
 
 DESIGN_SIZE = 1024
-MASTER_SIZE = 2048
+MASTER_SIZE = 4096
 SQUIRCLE_RADIUS = 185
+
+NOTE_HEAD_CENTERS = [(279, 682), (499, 632)]
+NOTE_HEAD_RADII = (78, 56)
+NOTE_HEAD_TILT_DEGREES = 20
+STEM_LEFT, STEM_RIGHT = 40, 74
+STEM_FOOT_ABOVE_HEAD_CENTER = 12
+BEAM_TOP_ABOVE_HEAD_CENTER = 346
+BEAM_THICKNESS = 92
+
+EQUALIZER_BARS = [(627, 210), (699, 330), (771, 150)]
+EQUALIZER_BAR_WIDTH = 54
+EQUALIZER_BASELINE = 738
+
+SHADOW_BLUR = 16
+SHADOW_OFFSET = (8, 12)
+SHADOW_OPACITY = 110
 
 ICON_SPECS = [(points, scale) for points in (16, 32, 128, 256, 512) for scale in (1, 2)]
 CATALOG_INFO = {"author": "xcode", "version": 1}
@@ -28,12 +45,75 @@ def icon_filename(points, scale):
     return f"icon_{points}x{points}{suffix}.png"
 
 
+def draw_note_head(glyph, center, scale):
+    long_radius, short_radius = (radius * scale for radius in NOTE_HEAD_RADII)
+    box_size = int(2 * long_radius)
+    head = Image.new("RGBA", (box_size, box_size), TRANSPARENT)
+    ImageDraw.Draw(head).ellipse(
+        [0, long_radius - short_radius, box_size - 1, long_radius + short_radius], fill=WHITE
+    )
+    head = head.rotate(NOTE_HEAD_TILT_DEGREES, resample=Image.BICUBIC)
+    glyph.alpha_composite(head, (int(center[0] * scale - long_radius), int(center[1] * scale - long_radius)))
+
+
+def draw_beamed_note(glyph, scale):
+    draw = ImageDraw.Draw(glyph)
+    for center_x, center_y in NOTE_HEAD_CENTERS:
+        draw_note_head(glyph, (center_x, center_y), scale)
+        stem = [
+            center_x + STEM_LEFT,
+            center_y - BEAM_TOP_ABOVE_HEAD_CENTER + BEAM_THICKNESS / 2,
+            center_x + STEM_RIGHT,
+            center_y - STEM_FOOT_ABOVE_HEAD_CENTER,
+        ]
+        draw.rectangle([value * scale for value in stem], fill=WHITE)
+    (left_x, left_y), (right_x, right_y) = NOTE_HEAD_CENTERS
+    beam_left, beam_right = left_x + STEM_LEFT, right_x + STEM_RIGHT
+    left_top, right_top = left_y - BEAM_TOP_ABOVE_HEAD_CENTER, right_y - BEAM_TOP_ABOVE_HEAD_CENTER
+    beam = [
+        (beam_left, left_top),
+        (beam_right, right_top),
+        (beam_right, right_top + BEAM_THICKNESS),
+        (beam_left, left_top + BEAM_THICKNESS),
+    ]
+    draw.polygon([(x * scale, y * scale) for x, y in beam], fill=WHITE)
+
+
+def draw_equalizer_bars(glyph, scale):
+    draw = ImageDraw.Draw(glyph)
+    for left, height in EQUALIZER_BARS:
+        draw.rounded_rectangle(
+            [
+                left * scale,
+                (EQUALIZER_BASELINE - height) * scale,
+                (left + EQUALIZER_BAR_WIDTH) * scale,
+                EQUALIZER_BASELINE * scale,
+            ],
+            radius=EQUALIZER_BAR_WIDTH * scale / 2,
+            fill=WHITE,
+        )
+
+
+def drop_shadow(glyph, scale):
+    silhouette = Image.new("RGBA", glyph.size, (0, 0, 0, SHADOW_OPACITY))
+    silhouette.putalpha(glyph.getchannel("A").point(lambda alpha: alpha * SHADOW_OPACITY // 255))
+    blurred = silhouette.filter(ImageFilter.GaussianBlur(SHADOW_BLUR * scale))
+    shadow = Image.new("RGBA", glyph.size, TRANSPARENT)
+    shadow.alpha_composite(blurred, (int(SHADOW_OFFSET[0] * scale), int(SHADOW_OFFSET[1] * scale)))
+    return shadow
+
+
 def render_master():
     scale = MASTER_SIZE / DESIGN_SIZE
     master = Image.new("RGBA", (MASTER_SIZE, MASTER_SIZE), TRANSPARENT)
     ImageDraw.Draw(master).rounded_rectangle(
         [0, 0, MASTER_SIZE - 1, MASTER_SIZE - 1], radius=SQUIRCLE_RADIUS * scale, fill=NAVY
     )
+    glyph = Image.new("RGBA", master.size, TRANSPARENT)
+    draw_beamed_note(glyph, scale)
+    draw_equalizer_bars(glyph, scale)
+    master.alpha_composite(drop_shadow(glyph, scale))
+    master.alpha_composite(glyph)
     return master
 
 
