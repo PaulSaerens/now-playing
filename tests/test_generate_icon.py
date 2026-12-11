@@ -108,7 +108,6 @@ class PreviewTest(unittest.TestCase):
 
 class LookTest(unittest.TestCase):
     NAVY = (11, 31, 58, 255)
-    WHITE = (255, 255, 255, 255)
 
     def white_pixel_mask(self):
         return master.convert("L").point(lambda luminance: 255 if luminance == 255 else 0)
@@ -141,7 +140,7 @@ class LookTest(unittest.TestCase):
 
     def test_glyph_is_still_visible_at_16_px(self):
         smallest = master.resize((16, 16), Image.LANCZOS)
-        brightest_red = max(pixel[0] for pixel in smallest.getdata())
+        brightest_red = smallest.getchannel("R").getextrema()[1]
         self.assertGreater(brightest_red, 200)
 
 
