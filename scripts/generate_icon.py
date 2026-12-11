@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generates the Now Playing app icon into the asset catalog, at every macOS
 AppIcon size, plus a preview in dist/. The navy shape follows Apple's macOS
-icon grid (824 px in a 1024 px canvas); the glyph is laid out on a 1024 grid
-over that shape. Run it after changing the design: the generated PNGs are
-committed. Needs Pillow >= 8.2."""
+icon grid (824 px in a 1024 px canvas), except in the 16 px icon where it
+fills the canvas: macOS 27 draws an inset 16 px icon shrunk on a gray tile.
+The glyph is laid out on a 1024 grid over the shape. Run it after changing
+the design: the generated PNGs are committed. Needs Pillow >= 8.2."""
 
 import json
 import os
@@ -22,6 +23,7 @@ DESIGN_SIZE = 1024
 MASTER_SIZE = 4096
 SQUIRCLE_SIZE = 824
 SQUIRCLE_RADIUS = 185
+FULL_BLEED_PIXEL_SIZES = {16}
 GLYPH_GRID_SIZE = 1024
 
 NOTE_HEAD_CENTERS = [(279, 682), (499, 632)]
@@ -108,18 +110,18 @@ def drop_shadow(glyph, scale):
     return shadow
 
 
-def render_master():
+def render_master(squircle_size=SQUIRCLE_SIZE):
     pixels_per_design_unit = MASTER_SIZE // DESIGN_SIZE
-    squircle_size = SQUIRCLE_SIZE * pixels_per_design_unit
-    margin = (MASTER_SIZE - squircle_size) // 2
+    squircle_pixels = squircle_size * pixels_per_design_unit
+    margin = (MASTER_SIZE - squircle_pixels) // 2
     master = Image.new("RGBA", (MASTER_SIZE, MASTER_SIZE), TRANSPARENT)
     ImageDraw.Draw(master).rounded_rectangle(
-        [margin, margin, margin + squircle_size - 1, margin + squircle_size - 1],
+        [margin, margin, margin + squircle_pixels - 1, margin + squircle_pixels - 1],
         radius=SQUIRCLE_RADIUS * pixels_per_design_unit,
         fill=NAVY,
     )
-    glyph = Image.new("RGBA", (squircle_size, squircle_size), TRANSPARENT)
-    glyph_scale = squircle_size / GLYPH_GRID_SIZE
+    glyph = Image.new("RGBA", (squircle_pixels, squircle_pixels), TRANSPARENT)
+    glyph_scale = squircle_pixels / GLYPH_GRID_SIZE
     draw_beamed_note(glyph, glyph_scale)
     draw_equalizer_bars(glyph, glyph_scale)
     master.alpha_composite(drop_shadow(glyph, glyph_scale), (margin, margin))
@@ -127,14 +129,15 @@ def render_master():
     return master
 
 
-def write_asset_catalog(master, assets_dir):
+def write_asset_catalog(master, full_bleed_master, assets_dir):
     appiconset_dir = os.path.join(assets_dir, "AppIcon.appiconset")
     os.makedirs(appiconset_dir, exist_ok=True)
     images = []
     for points, retina_scale in ICON_SPECS:
         filename = icon_filename(points, retina_scale)
         pixel_size = points * retina_scale
-        master.resize((pixel_size, pixel_size), Image.LANCZOS).save(os.path.join(appiconset_dir, filename))
+        source = full_bleed_master if pixel_size in FULL_BLEED_PIXEL_SIZES else master
+        source.resize((pixel_size, pixel_size), Image.LANCZOS).save(os.path.join(appiconset_dir, filename))
         images.append(
             {"idiom": "mac", "scale": f"{retina_scale}x", "size": f"{points}x{points}", "filename": filename}
         )
@@ -151,6 +154,6 @@ def write_preview(master, preview_path):
 
 if __name__ == "__main__":
     master = render_master()
-    write_asset_catalog(master, ASSETS_DIR)
+    write_asset_catalog(master, render_master(squircle_size=DESIGN_SIZE), ASSETS_DIR)
     write_preview(master, PREVIEW_PATH)
     print("Done. Preview:", os.path.normpath(PREVIEW_PATH))
