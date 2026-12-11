@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates the Now Playing app icon into the asset catalog, at every macOS
 AppIcon size, plus a preview in dist/. Run it after changing the design: the
-generated PNGs are committed."""
+generated PNGs are committed. Needs Pillow >= 8.2."""
 
 import json
 import os
@@ -23,7 +23,7 @@ SQUIRCLE_RADIUS = 185
 NOTE_HEAD_CENTERS = [(279, 682), (499, 632)]
 NOTE_HEAD_RADII = (78, 56)
 NOTE_HEAD_TILT_DEGREES = 20
-STEM_LEFT, STEM_RIGHT = 40, 74
+STEM_LEFT_FROM_HEAD_CENTER, STEM_RIGHT_FROM_HEAD_CENTER = 40, 74
 STEM_FOOT_ABOVE_HEAD_CENTER = 12
 BEAM_TOP_ABOVE_HEAD_CENTER = 346
 BEAM_THICKNESS = 92
@@ -36,12 +36,12 @@ SHADOW_BLUR = 16
 SHADOW_OFFSET = (8, 12)
 SHADOW_OPACITY = 110
 
-ICON_SPECS = [(points, scale) for points in (16, 32, 128, 256, 512) for scale in (1, 2)]
+ICON_SPECS = [(points, retina_scale) for points in (16, 32, 128, 256, 512) for retina_scale in (1, 2)]
 CATALOG_INFO = {"author": "xcode", "version": 1}
 
 
-def icon_filename(points, scale):
-    suffix = "" if scale == 1 else f"@{scale}x"
+def icon_filename(points, retina_scale):
+    suffix = "" if retina_scale == 1 else f"@{retina_scale}x"
     return f"icon_{points}x{points}{suffix}.png"
 
 
@@ -61,14 +61,15 @@ def draw_beamed_note(glyph, scale):
     for center_x, center_y in NOTE_HEAD_CENTERS:
         draw_note_head(glyph, (center_x, center_y), scale)
         stem = [
-            center_x + STEM_LEFT,
+            center_x + STEM_LEFT_FROM_HEAD_CENTER,
             center_y - BEAM_TOP_ABOVE_HEAD_CENTER + BEAM_THICKNESS / 2,
-            center_x + STEM_RIGHT,
+            center_x + STEM_RIGHT_FROM_HEAD_CENTER,
             center_y - STEM_FOOT_ABOVE_HEAD_CENTER,
         ]
         draw.rectangle([value * scale for value in stem], fill=WHITE)
     (left_x, left_y), (right_x, right_y) = NOTE_HEAD_CENTERS
-    beam_left, beam_right = left_x + STEM_LEFT, right_x + STEM_RIGHT
+    beam_left = left_x + STEM_LEFT_FROM_HEAD_CENTER
+    beam_right = right_x + STEM_RIGHT_FROM_HEAD_CENTER
     left_top, right_top = left_y - BEAM_TOP_ABOVE_HEAD_CENTER, right_y - BEAM_TOP_ABOVE_HEAD_CENTER
     beam = [
         (beam_left, left_top),
@@ -95,7 +96,7 @@ def draw_equalizer_bars(glyph, scale):
 
 
 def drop_shadow(glyph, scale):
-    silhouette = Image.new("RGBA", glyph.size, (0, 0, 0, SHADOW_OPACITY))
+    silhouette = Image.new("RGBA", glyph.size, TRANSPARENT)
     silhouette.putalpha(glyph.getchannel("A").point(lambda alpha: alpha * SHADOW_OPACITY // 255))
     blurred = silhouette.filter(ImageFilter.GaussianBlur(SHADOW_BLUR * scale))
     shadow = Image.new("RGBA", glyph.size, TRANSPARENT)
@@ -117,23 +118,21 @@ def render_master():
     return master
 
 
-def write_json(path, content):
-    with open(path, "w") as file:
-        json.dump(content, file, indent=2)
-        file.write("\n")
-
-
 def write_asset_catalog(master, assets_dir):
     appiconset_dir = os.path.join(assets_dir, "AppIcon.appiconset")
     os.makedirs(appiconset_dir, exist_ok=True)
     images = []
-    for points, scale in ICON_SPECS:
-        filename = icon_filename(points, scale)
-        pixel_size = points * scale
+    for points, retina_scale in ICON_SPECS:
+        filename = icon_filename(points, retina_scale)
+        pixel_size = points * retina_scale
         master.resize((pixel_size, pixel_size), Image.LANCZOS).save(os.path.join(appiconset_dir, filename))
-        images.append({"idiom": "mac", "scale": f"{scale}x", "size": f"{points}x{points}", "filename": filename})
-    write_json(os.path.join(appiconset_dir, "Contents.json"), {"images": images, "info": CATALOG_INFO})
-    write_json(os.path.join(assets_dir, "Contents.json"), {"info": CATALOG_INFO})
+        images.append(
+            {"idiom": "mac", "scale": f"{retina_scale}x", "size": f"{points}x{points}", "filename": filename}
+        )
+    with open(os.path.join(appiconset_dir, "Contents.json"), "w") as file:
+        json.dump({"images": images, "info": CATALOG_INFO}, file, indent=2)
+    with open(os.path.join(assets_dir, "Contents.json"), "w") as file:
+        json.dump({"info": CATALOG_INFO}, file, indent=2)
 
 
 def write_preview(master, preview_path):
