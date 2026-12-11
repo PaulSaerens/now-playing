@@ -1,0 +1,110 @@
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+
+from PIL import Image
+
+SCRIPT_PATH = os.path.join(os.path.dirname(__file__), "..", "scripts", "generate_icon.py")
+PIXEL_SIZE_BY_FILENAME = {
+    "icon_16x16.png": 16,
+    "icon_16x16@2x.png": 32,
+    "icon_32x32.png": 32,
+    "icon_32x32@2x.png": 64,
+    "icon_128x128.png": 128,
+    "icon_128x128@2x.png": 256,
+    "icon_256x256.png": 256,
+    "icon_256x256@2x.png": 512,
+    "icon_512x512.png": 512,
+    "icon_512x512@2x.png": 1024,
+}
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("generate_icon", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def setUpModule():
+    global generate_icon, master
+    generate_icon = load_script()
+    master = generate_icon.render_master()
+
+
+class AssetCatalogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp_dir = tempfile.TemporaryDirectory()
+        cls.assets_dir = os.path.join(cls.temp_dir.name, "missing", "Assets.xcassets")
+        cls.appiconset_dir = os.path.join(cls.assets_dir, "AppIcon.appiconset")
+        generate_icon.write_asset_catalog(master, cls.assets_dir)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp_dir.cleanup()
+
+    def read_json(self, *path):
+        with open(os.path.join(self.assets_dir, *path)) as file:
+            return json.load(file)
+
+    def test_master_is_a_square_rgba_image_larger_than_the_biggest_icon(self):
+        self.assertEqual(master.mode, "RGBA")
+        self.assertEqual(master.width, master.height)
+        self.assertGreater(master.width, 1024)
+
+    def test_each_png_is_written_at_its_pixel_size(self):
+        for filename, pixel_size in PIXEL_SIZE_BY_FILENAME.items():
+            with self.subTest(filename=filename):
+                with Image.open(os.path.join(self.appiconset_dir, filename)) as icon:
+                    self.assertEqual(icon.format, "PNG")
+                    self.assertEqual(icon.mode, "RGBA")
+                    self.assertEqual(icon.size, (pixel_size, pixel_size))
+
+    def test_appiconset_holds_only_the_icons_and_their_contents_json(self):
+        self.assertEqual(
+            sorted(os.listdir(self.appiconset_dir)),
+            sorted([*PIXEL_SIZE_BY_FILENAME, "Contents.json"]),
+        )
+
+    def test_appiconset_contents_json_names_each_file_with_size_and_scale(self):
+        contents = self.read_json("AppIcon.appiconset", "Contents.json")
+        self.assertEqual(contents["info"], {"author": "xcode", "version": 1})
+        self.assertEqual(
+            contents["images"],
+            [
+                {"idiom": "mac", "scale": "1x", "size": "16x16", "filename": "icon_16x16.png"},
+                {"idiom": "mac", "scale": "2x", "size": "16x16", "filename": "icon_16x16@2x.png"},
+                {"idiom": "mac", "scale": "1x", "size": "32x32", "filename": "icon_32x32.png"},
+                {"idiom": "mac", "scale": "2x", "size": "32x32", "filename": "icon_32x32@2x.png"},
+                {"idiom": "mac", "scale": "1x", "size": "128x128", "filename": "icon_128x128.png"},
+                {"idiom": "mac", "scale": "2x", "size": "128x128", "filename": "icon_128x128@2x.png"},
+                {"idiom": "mac", "scale": "1x", "size": "256x256", "filename": "icon_256x256.png"},
+                {"idiom": "mac", "scale": "2x", "size": "256x256", "filename": "icon_256x256@2x.png"},
+                {"idiom": "mac", "scale": "1x", "size": "512x512", "filename": "icon_512x512.png"},
+                {"idiom": "mac", "scale": "2x", "size": "512x512", "filename": "icon_512x512@2x.png"},
+            ],
+        )
+
+    def test_catalog_root_has_its_contents_json(self):
+        self.assertEqual(self.read_json("Contents.json"), {"info": {"author": "xcode", "version": 1}})
+
+    def test_writing_again_over_an_existing_catalog_succeeds(self):
+        generate_icon.write_asset_catalog(master, self.assets_dir)
+        self.test_appiconset_holds_only_the_icons_and_their_contents_json()
+
+
+class PreviewTest(unittest.TestCase):
+    def test_preview_is_a_1024_px_png_written_into_a_missing_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            preview_path = os.path.join(temp_dir, "missing", "icon-preview.png")
+            generate_icon.write_preview(master, preview_path)
+            with Image.open(preview_path) as preview:
+                self.assertEqual(preview.format, "PNG")
+                self.assertEqual(preview.size, (1024, 1024))
+
+
+if __name__ == "__main__":
+    unittest.main()
